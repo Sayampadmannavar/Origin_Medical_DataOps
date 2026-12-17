@@ -1,0 +1,11 @@
+column,missing_count,missing_percentage
+study_id,0,0.0
+patient_id,10,2.19
+clinic_id,0,0.0
+scan_date,0,0.0
+gestational_age_at_scan,21,4.61
+maternal_age,0,0.0
+risk_flag,50,10.96
+birth_weight_g,115,25.22
+outcome,115,25.22
+notes,197,43.2

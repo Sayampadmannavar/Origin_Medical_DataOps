@@ -1,0 +1,7 @@
+study_id,patient_id,clinic_id,scan_date,gestational_age_at_scan,maternal_age,risk_flag,birth_weight_g,outcome,notes,study_id_clean,gestational_age_weeks,risk_flag_clean,outcome_clean,notes_status,notes_json,maternal_age_numeric,maternal_age_review_flag,birth_weight_numeric,birth_weight_unit_review_flag
+STU-00001,PT-1001,CLN-06,03/14/2024,189,28,Normal,3138.0,live_birth,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00001,,Normal,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",28,False,3138.0,False
+STU-00206,PT-1206,CLN-05,2024-03-25T00:00:00Z,,42,Y,2584.0,live_birth,"{""twin"": false, ""presentation"": ""breech""}",STU-00206,,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""breech""}",42,False,2584.0,False
+STU-00259,PT-1259,CLN-06,2025-02-27,18w5d,31,Y,2828.0,Live Birth ,,STU-00259,18.714285714285715,,Live Birth,Missing,{},31,False,2828.0,False
+STU-00010,PT-1010,CLN-05,11/08/2025,26w6d,27,y,3.79,Live birth,Follow-up recommended in 4 weeks.,STU-00010,26.857142857142858,,Live Birth,Invalid JSON,{},27,False,3.79,True
+STU-00439,PT-1439,CLN-01,2024-05-07,13w4d,36,High,2513.0,stillbirth,"{""twin"": false, ""presentation"": ""transverse""}",STU-00439,13.571428571428571,High,Stillbirth,Valid JSON,"{""twin"": false, ""presentation"": ""transverse""}",36,False,2513.0,False
+STU-00314,PT-1314,CLN-02,2024-01-30,31 weeks,34,y,3366.0,LiveBirth,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00314,31.0,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",34,False,3366.0,False

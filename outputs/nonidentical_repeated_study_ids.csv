@@ -1,0 +1,1 @@
+study_id,patient_id,clinic_id,scan_date,gestational_age_at_scan,maternal_age,risk_flag,birth_weight_g,outcome,notes,study_id_clean,gestational_age_weeks,risk_flag_clean,outcome_clean,notes_status,notes_json,maternal_age_numeric,maternal_age_review_flag,birth_weight_numeric,birth_weight_unit_review_flag

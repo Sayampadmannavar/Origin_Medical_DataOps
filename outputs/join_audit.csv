@@ -1,0 +1,12 @@
+check,count
+Original patient study rows,456
+Exact duplicate study rows removed,6
+Study rows after deduplication,450
+Original biometry rows,438
+Unique study join keys,450
+Unique biometry join keys,430
+Unmatched patient studies,20
+Unmatched biometry rows,0
+Final analysis-ready rows,458
+Studies missing join keys,0
+Biometry rows missing join keys,0
