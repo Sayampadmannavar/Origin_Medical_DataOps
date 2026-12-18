@@ -13,6 +13,7 @@ from src.data_cleaning import (
     normalize_binary_risk_flag,
     risk_flag_status,
     has_risk_flag_value,
+    clean_biometry,
 )
 
 from src.pipeline import (
@@ -21,9 +22,12 @@ from src.pipeline import (
     split_exact_duplicate_studies,
     build_quality_summary,
     create_quality_issues,
+    run_pipeline,
 )
 
 from src.reporting import build_clinic_summary
+from src.data_validation import validate_columns
+import src.pipeline as pipeline_module
 
 
 # --------------------------------------------------
@@ -458,3 +462,88 @@ def test_quality_issue_preserves_original_source_details():
     assert issue["source_column"] == "patient_id"
     assert pd.isna(issue["raw_value"])
     assert issue["issue_detail"] == "Patient identifier is missing."
+
+
+# --------------------------------------------------
+# 14. Measurement consistency and input validation
+# --------------------------------------------------
+
+def test_ac_hc_scale_anomaly_is_flagged_without_changing_raw_values():
+    source = pd.DataFrame({
+        "study_id": ["STU-001"],
+        "bpd_mm": [60.0],
+        "hc_mm": [220.0],
+        "ac_mm": [66.0],
+        "fl_mm": [40.0],
+        "device_manufacturer": ["Philips"],
+        "sonographer_id": ["SG-01"],
+        "image_path": ["image.png"],
+    })
+    result = clean_biometry(source)
+    assert float(result.loc[0, "ac_mm"]) == pytest.approx(66.0)
+    assert result.loc[0, "ac_hc_ratio"] == pytest.approx(0.3)
+    assert bool(result.loc[0, "ac_hc_ratio_review_flag"]) is True
+
+
+def test_ac_hc_ratio_inside_broad_engineering_band_is_not_flagged():
+    source = pd.DataFrame({
+        "study_id": ["STU-002"],
+        "bpd_mm": [60.0],
+        "hc_mm": [220.0],
+        "ac_mm": [198.0],
+        "fl_mm": [40.0],
+        "device_manufacturer": ["Philips"],
+        "sonographer_id": ["SG-01"],
+        "image_path": ["image.png"],
+    })
+    result = clean_biometry(source)
+    assert result.loc[0, "ac_hc_ratio"] == pytest.approx(0.9)
+    assert bool(result.loc[0, "ac_hc_ratio_review_flag"]) is False
+
+
+def test_required_column_validation_fails_clearly():
+    frame = pd.DataFrame({"study_id": ["STU-001"]})
+    with pytest.raises(ValueError, match="missing required columns"):
+        validate_columns(
+            frame,
+            ["study_id", "patient_id", "clinic_id"],
+            "patient_studies.csv",
+        )
+
+
+def test_full_pipeline_outputs_reconcile(tmp_path, monkeypatch):
+    from pathlib import Path
+    import shutil
+
+    project_data = Path(__file__).resolve().parents[1] / "data"
+    studies_copy = tmp_path / "patient_studies.csv"
+    biometry_copy = tmp_path / "fetal_biometry.csv"
+    shutil.copy2(project_data / "patient_studies.csv", studies_copy)
+    shutil.copy2(project_data / "fetal_biometry.csv", biometry_copy)
+    output_dir = tmp_path / "outputs"
+
+    monkeypatch.setattr(pipeline_module, "STUDIES_FILE", studies_copy)
+    monkeypatch.setattr(pipeline_module, "BIOMETRY_FILE", biometry_copy)
+    monkeypatch.setattr(pipeline_module, "OUTPUT_DIR", output_dir)
+
+    analysis, clinic_summary, quality = run_pipeline()
+
+    assert len(analysis) == 458
+    assert len(clinic_summary) == 7
+    assert (output_dir / "analysis_ready.csv").exists()
+    assert (output_dir / "clinic_summary.csv").exists()
+    assert (output_dir / "join_audit.csv").exists()
+    assert (output_dir / "ac_hc_measurement_review.csv").exists()
+    assert len(pd.read_csv(output_dir / "ac_hc_measurement_review.csv")) == 438
+
+    audit = pd.read_csv(output_dir / "join_audit.csv").set_index("check")["count"]
+    assert audit["Studies after deduplication"] == 450
+    assert audit["Biometry rows retained"] == 438
+    assert audit["Unmatched patient studies"] == 20
+    assert audit["Unmatched biometry rows"] == 0
+
+    ac_issues = quality.loc[
+        quality["issue_type"] == "ac_hc_scale_or_definition_review"
+    ]
+    assert len(ac_issues) == 438
+    assert ac_issues["ac_hc_ratio"].notna().all()

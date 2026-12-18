@@ -1,1 +1,1 @@
-study_id,bpd_mm,hc_mm,ac_mm,fl_mm,device_manufacturer,sonographer_id,image_path,study_id_clean,device_manufacturer_clean,bpd_mm_numeric,hc_mm_numeric,ac_mm_numeric,fl_mm_numeric,source_row_number
+study_id,bpd_mm,hc_mm,ac_mm,fl_mm,device_manufacturer,sonographer_id,image_path,study_id_clean,device_manufacturer_clean,bpd_mm_numeric,hc_mm_numeric,ac_mm_numeric,fl_mm_numeric,ac_hc_ratio,ac_hc_ratio_review_flag,source_row_number

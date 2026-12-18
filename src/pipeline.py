@@ -72,6 +72,8 @@ def add_issue(
         "raw_value",
         "issue_detail",
     ]
+    if "ac_hc_ratio" in selected.columns:
+        output_columns.append("ac_hc_ratio")
 
     # Avoid duplicate column names if a context field is also a base field.
     output_columns = list(dict.fromkeys(output_columns))
@@ -344,6 +346,26 @@ def create_quality_issues(studies, biometry):
         "Image path is missing.",
     )
 
+    # Cross-measurement consistency screen. The threshold is a broad
+    # engineering heuristic, not a clinical reference range. A systematic
+    # pattern must be escalated for source-field/unit confirmation; never
+    # auto-correct the original measurement.
+    if "ac_hc_ratio_review_flag" in biometry.columns:
+        add_issue(
+            issues,
+            biometry,
+            biometry["ac_hc_ratio_review_flag"].fillna(False),
+            "fetal_biometry",
+            "ac_hc_scale_or_definition_review",
+            "ac_mm",
+            (
+                "AC/HC ratio is outside the broad engineering review band "
+                "0.5-1.5. Confirm measurement units, field definition, and "
+                "source-system mapping with the clinical data owner. "
+                "No conversion or correction was applied."
+            ),
+        )
+
     for column in [
         "bpd_mm_numeric",
         "hc_mm_numeric",
@@ -434,6 +456,30 @@ def run_pipeline():
 
     biometry_clean.to_csv(
         OUTPUT_DIR / "biometry_cleaned_all_rows.csv",
+        index=False,
+    )
+
+    # Dedicated review extract for clinical/source-system follow-up.
+    ac_hc_review_columns = [
+        "source_row_number",
+        "study_id",
+        "study_id_clean",
+        "ac_mm",
+        "hc_mm",
+        "ac_mm_numeric",
+        "hc_mm_numeric",
+        "ac_hc_ratio",
+    ]
+    ac_hc_review = biometry_clean.loc[
+        biometry_clean["ac_hc_ratio_review_flag"],
+        ac_hc_review_columns,
+    ].copy()
+    ac_hc_review["review_reason"] = (
+        "Potential scale/unit/field-definition mismatch; confirm with source owner. "
+        "No automatic correction applied."
+    )
+    ac_hc_review.to_csv(
+        OUTPUT_DIR / "ac_hc_measurement_review.csv",
         index=False,
     )
 
@@ -639,6 +685,9 @@ def run_pipeline():
         "unmatched_patient_studies": int(len(unmatched_studies)),
         "unmatched_biometry_rows": int(len(unmatched_biometry)),
         "data_quality_issue_records": int(len(quality)),
+        "ac_hc_scale_or_definition_review_records": int(
+            biometry_clean["ac_hc_ratio_review_flag"].sum()
+        ),
         "early_review_flagged_studies": int(
             study_metrics["early_review_flag"].sum()
         ),
@@ -674,6 +723,9 @@ def run_pipeline():
             "mapped without a source-system data dictionary.",
             "Risk-field completeness measures non-empty input, not semantic validity.",
             "Birth-weight units are not automatically converted.",
+            "AC/HC ratio outside 0.5-1.5 is an engineering review flag only, "
+            "not a clinical reference range; original measurements are preserved "
+            "pending confirmation of units and field definition.",
             "Early-review flags are operational, not diagnostic.",
             "Quality issue counts represent issue records, "
             "not unique patients or studies.",
@@ -698,6 +750,10 @@ def run_pipeline():
     print("Unmatched patient studies:", len(unmatched_studies))
     print("Unmatched biometry rows:", len(unmatched_biometry))
     print("Data quality issue records:", len(quality))
+    print(
+        "AC/HC scale-or-definition review records:",
+        int(biometry_clean["ac_hc_ratio_review_flag"].sum()),
+    )
 
     print(
         "Early-review flagged studies:",

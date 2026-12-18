@@ -54,3 +54,10 @@ CORE_FIELDS = [
     # its clinical meaning has been validated.
     "risk_flag_value_present"
 ]
+
+
+# Broad engineering screening bounds for AC/HC consistency. These are NOT
+# clinical reference ranges and must be confirmed by a clinical data owner.
+# They are deliberately used only to flag possible scale/unit/field issues.
+AC_HC_RATIO_REVIEW_MIN = 0.5
+AC_HC_RATIO_REVIEW_MAX = 1.5

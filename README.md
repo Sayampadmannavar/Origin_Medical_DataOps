@@ -30,6 +30,7 @@ The objective is to transform raw clinical datasets into structured, analysis-re
 - Detects duplicate study records.
 - Identifies missing study identifiers and image paths.
 - Checks biometric measurements for missing, non-numeric, or non-positive values.
+- Calculates an AC/HC ratio as a cross-field engineering screen and flags ratios outside a broad 0.5-1.5 review band. This is NOT a clinical reference range or diagnosis. Original measurements are preserved; no automatic unit conversion is performed.
 
 ### 3. Dataset Integration
 
@@ -68,6 +69,8 @@ The project includes automated tests using `pytest` to validate:
 - Duplicate handling.
 - Data-quality summaries.
 - Clinic-level reporting.
+- AC/HC scale/definition anomaly screening and end-to-end pipeline reconciliation.
+- Required-column validation failure handling.
 
 ## Project Structure
 
@@ -159,7 +162,7 @@ Execute:
 python -m pytest -v
 ```
 
-The current test suite contains 22 tests, all of which passed in the development environment.
+The test suite contains 38 tests, including unit tests for cleaning and validation plus an end-to-end integration test. Run `python -m pytest -v` to execute them in the current environment.
 
 ## Output Files
 
@@ -168,7 +171,8 @@ The pipeline generates outputs including:
 | Output | Purpose |
 |---|---|
 | `analysis_ready.csv` | Integrated analysis-ready dataset |
-| `biometry_cleaned_all_rows.csv` | Cleaned biometry records |
+| `biometry_cleaned_all_rows.csv` | Cleaned biometry records, derived AC/HC ratio and review flag |
+| `ac_hc_measurement_review.csv` | Source-traceable extract of records requiring AC/HC scale or field-definition review |
 | `data_quality_issues.csv` | Record-level quality issues |
 | `data_quality_summary.csv` | Aggregated quality issue counts |
 | `join_audit.csv` | Dataset integration audit |
@@ -183,7 +187,14 @@ The pipeline generates outputs including:
 - Study identifiers are normalized before joining.
 - Date interpretation follows the parsing rules implemented in the cleaning module. Ambiguous date formats should be reviewed against the source-system convention.
 - Configured early-review thresholds are data-processing rules, not substitutes for clinical validation.
+- AC/HC ratio screening uses a broad engineering review band (0.5-1.5) only to detect potential scale, unit, or field-definition problems. It is not a validated obstetric reference interval. The supplied data has a systematic AC/HC pattern below this band; all affected rows are flagged for review. The source field definition and unit must be confirmed with the clinical data owner before any conversion or correction.
+- The five core completeness fields are patient ID, parsed scan date, gestational age, maternal age, and risk-flag value presence. Completeness measures whether a value was supplied; it does not certify clinical validity.
+
+## Clinical Data Quality Decisions
+
+See [`clinical_data_quality_decisions.md`](clinical_data_quality_decisions.md) for the AC/HC systematic-pattern investigation, conservative handling decisions, and required source-system follow-up.
 
 ## Project Objective
 
 To demonstrate reliable clinical data engineering practices through reproducible data cleaning, validation, dataset integration, quality monitoring, auditability, and automated testing.
+

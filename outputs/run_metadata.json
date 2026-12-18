@@ -8,7 +8,8 @@
   "analysis_ready_rows": 458,
   "unmatched_patient_studies": 20,
   "unmatched_biometry_rows": 0,
-  "data_quality_issue_records": 694,
+  "data_quality_issue_records": 1132,
+  "ac_hc_scale_or_definition_review_records": 438,
   "early_review_flagged_studies": 67,
   "early_review_evaluable_studies": 365,
   "early_review_not_evaluable_studies": 85,
@@ -33,6 +34,7 @@
     "Numeric risk codes 1/0 are retained for review and are not mapped without a source-system data dictionary.",
     "Risk-field completeness measures non-empty input, not semantic validity.",
     "Birth-weight units are not automatically converted.",
+    "AC/HC ratio outside 0.5-1.5 is an engineering review flag only, not a clinical reference range; original measurements are preserved pending confirmation of units and field definition.",
     "Early-review flags are operational, not diagnostic.",
     "Quality issue counts represent issue records, not unique patients or studies."
   ]

@@ -354,6 +354,35 @@ def clean_biometry(df):
             df[column], errors="coerce"
         )
 
+    # Cross-field engineering screen only. This is not a clinical diagnosis
+    # or a replacement for validated gestational-age reference charts.
+    from src.config import (
+        AC_HC_RATIO_REVIEW_MIN,
+        AC_HC_RATIO_REVIEW_MAX,
+    )
+
+    valid_pair = (
+        df["ac_mm_numeric"].notna()
+        & df["hc_mm_numeric"].notna()
+        & df["ac_mm_numeric"].gt(0)
+        & df["hc_mm_numeric"].gt(0)
+    )
+    df["ac_hc_ratio"] = pd.NA
+    df.loc[valid_pair, "ac_hc_ratio"] = (
+        df.loc[valid_pair, "ac_mm_numeric"]
+        / df.loc[valid_pair, "hc_mm_numeric"]
+    )
+    df["ac_hc_ratio"] = pd.to_numeric(
+        df["ac_hc_ratio"], errors="coerce"
+    )
+    df["ac_hc_ratio_review_flag"] = (
+        valid_pair
+        & (
+            df["ac_hc_ratio"].lt(AC_HC_RATIO_REVIEW_MIN)
+            | df["ac_hc_ratio"].gt(AC_HC_RATIO_REVIEW_MAX)
+        )
+    )
+
     return df
 
 
