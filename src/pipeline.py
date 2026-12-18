@@ -29,29 +29,54 @@ def add_issue(
     source_column,
     detail,
 ):
-    """Append traceable data-quality issue records."""
+    """
+    Append traceable data-quality issue records.
 
+    Each issue includes its original CSV row number, available record
+    identifiers, clinic context where available, and the raw value
+    from the affected source column.
+    """
     selected = frame.loc[mask.fillna(False)].copy()
 
     if selected.empty:
         return
+
+    # Preserve the source value before adding report metadata.
+    if source_column in selected.columns:
+        selected["raw_value"] = selected[source_column]
+    else:
+        selected["raw_value"] = pd.NA
 
     selected["source_dataset"] = source_dataset
     selected["issue_type"] = issue_type
     selected["source_column"] = source_column
     selected["issue_detail"] = detail
 
-    issues.append(
-        selected[
-            [
-                "source_dataset",
-                "source_row_number",
-                "issue_type",
-                "source_column",
-                "issue_detail",
-            ]
+    context_columns = [
+        column
+        for column in [
+            "study_id",
+            "study_id_clean",
+            "patient_id",
+            "clinic_id",
         ]
-    )
+        if column in selected.columns
+    ]
+
+    output_columns = [
+        "source_dataset",
+        "source_row_number",
+        *context_columns,
+        "issue_type",
+        "source_column",
+        "raw_value",
+        "issue_detail",
+    ]
+
+    # Avoid duplicate column names if a context field is also a base field.
+    output_columns = list(dict.fromkeys(output_columns))
+
+    issues.append(selected[output_columns].copy())
 
 
 def build_quality_summary(quality_issues):
@@ -205,11 +230,28 @@ def create_quality_issues(studies, biometry):
     add_issue(
         issues,
         studies,
-        studies["risk_flag_clean"].isna(),
+        studies["risk_flag_status"].isin(["Missing", "Unrecognized"]),
         "patient_studies",
         "risk_flag_review",
         "risk_flag",
-        "Missing or unrecognized risk category. Binary-like values were not interpreted.",
+        "Missing or unrecognized risk value. No clinical category was inferred.",
+    )
+
+    add_issue(
+        issues,
+        studies,
+        studies["risk_flag_status"].isin([
+            "Binary yes/no - meaning unverified",
+            "Numeric code - mapping required",
+        ]),
+        "patient_studies",
+        "risk_flag_semantics_review",
+        "risk_flag",
+        (
+            "Binary-like risk value is present, but its clinical meaning "
+            "must be confirmed from the source-system data dictionary. "
+            "It was not converted to High, Low or Normal."
+        ),
     )
 
     add_issue(
@@ -225,11 +267,27 @@ def create_quality_issues(studies, biometry):
     add_issue(
         issues,
         studies,
-        studies["notes_status"].eq("Invalid JSON"),
+        studies["notes_status"].eq("Malformed JSON"),
         "patient_studies",
-        "invalid_notes_json",
+        "malformed_notes_json",
         "notes",
-        "Invalid JSON. Original notes text is preserved.",
+        (
+            "Notes look like a JSON object or array but cannot be parsed. "
+            "Original notes text is preserved."
+        ),
+    )
+
+    add_issue(
+        issues,
+        studies,
+        studies["notes_status"].eq("Valid JSON, not object"),
+        "patient_studies",
+        "notes_json_not_object",
+        "notes",
+        (
+            "Notes contain syntactically valid JSON, but the value is not "
+            "a JSON object; it was not expanded into structured fields."
+        ),
     )
 
     add_issue(
@@ -321,8 +379,13 @@ def create_quality_issues(studies, biometry):
         columns=[
             "source_dataset",
             "source_row_number",
+            "study_id",
+            "study_id_clean",
+            "patient_id",
+            "clinic_id",
             "issue_type",
             "source_column",
+            "raw_value",
             "issue_detail",
         ]
     )
@@ -543,6 +606,10 @@ def run_pipeline():
             ("Exact duplicate study rows removed", len(exact_duplicates)),
             ("Studies after deduplication", len(studies)),
             ("Biometry rows retained", len(biometry_clean)),
+            (
+                "Studies with multiple biometry records",
+                int((biometry_counts > 1).sum()),
+            ),
             ("Analysis-ready rows", len(analysis)),
             ("Unmatched patient studies", len(unmatched_studies)),
             ("Unmatched biometry rows", len(unmatched_biometry)),
@@ -565,6 +632,9 @@ def run_pipeline():
         "exact_duplicate_study_rows_removed": int(len(exact_duplicates)),
         "patient_studies_after_deduplication": int(len(studies)),
         "biometry_rows_retained": int(len(biometry_clean)),
+        "studies_with_multiple_biometry_records": int(
+            (biometry_counts > 1).sum()
+        ),
         "analysis_ready_rows": int(len(analysis)),
         "unmatched_patient_studies": int(len(unmatched_studies)),
         "unmatched_biometry_rows": int(len(unmatched_biometry)),
@@ -585,7 +655,11 @@ def run_pipeline():
         ),
         "high_risk_metric_definition": (
             "Counts explicit normalized High labels only. "
-            "Unknown and binary-like values are not classified."
+            "Yes/No and numeric codes are not classified as High/Low/Normal."
+        ),
+        "risk_flag_completeness_definition": (
+            "A non-empty raw risk_flag value counts as populated for "
+            "completeness only; this does not validate its clinical meaning."
         ),
         "assumptions": [
             "Only exact duplicate patient-study rows are removed.",
@@ -594,7 +668,11 @@ def run_pipeline():
             "Multiple biometry records per study are retained.",
             "Null join keys are never matched to each other.",
             "Missing clinical values are not imputed.",
-            "Binary-like risk values are not interpreted.",
+            "Explicit textual Yes/No values are normalized separately but "
+            "are not mapped to High/Low/Normal without a data definition.",
+            "Numeric risk codes 1/0 are retained for review and are not "
+            "mapped without a source-system data dictionary.",
+            "Risk-field completeness measures non-empty input, not semantic validity.",
             "Birth-weight units are not automatically converted.",
             "Early-review flags are operational, not diagnostic.",
             "Quality issue counts represent issue records, "

@@ -4,6 +4,7 @@ Original biometry rows,438
 Exact duplicate study rows removed,6
 Studies after deduplication,450
 Biometry rows retained,438
+Studies with multiple biometry records,8
 Analysis-ready rows,458
 Unmatched patient studies,20
 Unmatched biometry rows,0

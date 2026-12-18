@@ -3,8 +3,9 @@ biometry_image_path_missing,13
 birth_weight_unit_review,31
 early_review_not_evaluable,85
 gestational_age_review,85
-invalid_notes_json,120
+malformed_notes_json,22
 maternal_age_review,6
 outcome_review,115
 patient_id_missing,10
-risk_flag_review,327
+risk_flag_review,50
+risk_flag_semantics_review,277

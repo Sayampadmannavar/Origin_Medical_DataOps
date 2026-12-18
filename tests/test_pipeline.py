@@ -1,4 +1,4 @@
-
+﻿
 import pandas as pd
 import pytest
 
@@ -9,6 +9,10 @@ from src.data_cleaning import (
     notes_status,
     parse_scan_date,
     clean_studies,
+    normalize_risk_flag,
+    normalize_binary_risk_flag,
+    risk_flag_status,
+    has_risk_flag_value,
 )
 
 from src.pipeline import (
@@ -16,6 +20,7 @@ from src.pipeline import (
     merge_studies_with_biometry,
     split_exact_duplicate_studies,
     build_quality_summary,
+    create_quality_issues,
 )
 
 from src.reporting import build_clinic_summary
@@ -66,7 +71,7 @@ def test_valid_notes_json():
 
 def test_invalid_notes_json():
     assert parse_notes("{bad json") == {}
-    assert notes_status("{bad json") == "Invalid JSON"
+    assert notes_status("{bad json") == "Malformed JSON"
 
 
 def test_missing_notes():
@@ -258,6 +263,8 @@ def test_clinic_summary_counts_explicit_high_labels():
         "gestational_age_weeks": [24.0, 25.0],
         "maternal_age_numeric": [30, 29],
         "risk_flag_clean": ["High", "Low"],
+        "risk_flag_value_present": [True, True],
+        "risk_flag_status": ["Explicit clinical category", "Explicit clinical category"],
         "has_biometry": [True, False],
         "biometry_record_count": [2, 0],
         "early_review_evaluable": [True, True],
@@ -289,3 +296,165 @@ def test_empty_clinic_summary():
     )
 
     assert result.empty
+
+
+
+
+
+
+# --------------------------------------------------
+# 10. Risk flag handling tests
+# --------------------------------------------------
+
+def test_explicit_risk_categories_are_normalized():
+    assert normalize_risk_flag("HIGH") == "High"
+    assert normalize_risk_flag("low") == "Low"
+    assert normalize_risk_flag("Normal") == "Normal"
+
+
+def test_yes_no_values_are_not_clinical_risk_categories():
+    assert pd.isna(normalize_risk_flag("Yes"))
+    assert pd.isna(normalize_risk_flag("No"))
+
+    assert normalize_binary_risk_flag("Yes") == "Yes"
+    assert normalize_binary_risk_flag("N") == "No"
+
+
+def test_numeric_risk_codes_are_not_assigned_clinical_meaning():
+    assert pd.isna(normalize_risk_flag(1))
+    assert pd.isna(normalize_risk_flag(0))
+    assert pd.isna(normalize_binary_risk_flag(1))
+    assert pd.isna(normalize_binary_risk_flag(0))
+
+    assert risk_flag_status(1) == "Numeric code - mapping required"
+    assert risk_flag_status(0) == "Numeric code - mapping required"
+
+
+def test_risk_flag_status_classification():
+    assert risk_flag_status("High") == "Explicit clinical category"
+    assert risk_flag_status("Yes") == "Binary yes/no - meaning unverified"
+    assert risk_flag_status("Unknown") == "Unrecognized"
+    assert risk_flag_status(None) == "Missing"
+
+
+def test_risk_flag_value_presence():
+    assert has_risk_flag_value("Yes") is True
+    assert has_risk_flag_value(0) is True
+    assert has_risk_flag_value("") is False
+    assert has_risk_flag_value(None) is False
+
+
+# --------------------------------------------------
+# 11. Notes classification tests
+# --------------------------------------------------
+
+def test_plain_text_notes_are_not_malformed_json():
+    assert notes_status("Patient reported headache") == "Plain text"
+
+
+def test_malformed_json_notes_are_identified():
+    assert notes_status('{"symptom":') == "Malformed JSON"
+
+
+def test_valid_non_object_json_is_identified():
+    assert notes_status('["headache", "fever"]') == "Valid JSON, not object"
+
+
+def test_valid_json_object_is_identified():
+    assert notes_status('{"symptom": "headache"}') == "Valid JSON object"
+
+
+def test_parse_notes_rejects_non_object_json():
+    assert parse_notes('["headache"]') == {}
+    assert parse_notes('"plain text"') == {}
+
+
+# --------------------------------------------------
+# 12. Risk completeness reporting test
+# --------------------------------------------------
+
+def test_false_risk_presence_counts_as_missing_for_completeness():
+    frame = pd.DataFrame({
+        "clinic_id": ["CLN-01", "CLN-01"],
+        "study_id_clean": ["STU-001", "STU-002"],
+        "patient_id": ["P1", "P2"],
+        "scan_date_parsed": [
+            pd.Timestamp("2024-01-01"),
+            pd.Timestamp("2024-01-02"),
+        ],
+        "gestational_age_weeks": [24.0, 25.0],
+        "maternal_age_numeric": [30, 29],
+        "risk_flag_clean": ["High", "Low"],
+        "risk_flag_value_present": [False, True],
+        "risk_flag_status": [
+            "Missing",
+            "Explicit clinical category",
+        ],
+        "has_biometry": [True, True],
+        "biometry_record_count": [1, 1],
+        "early_review_evaluable": [True, True],
+        "early_review_flag": [False, False],
+    })
+
+    result = build_clinic_summary(frame)
+
+    # First study: 4 of 5 core fields present = 80%.
+    # Second study: 5 of 5 core fields present = 100%.
+    # Clinic average = 90%.
+    assert result.loc[
+        0, "core_data_completeness_pct"
+    ] == pytest.approx(90.0)
+
+
+
+
+
+# --------------------------------------------------
+# 13. Quality issue traceability test
+# --------------------------------------------------
+
+def test_quality_issue_preserves_original_source_details():
+    studies = pd.DataFrame({
+        "source_row_number": [7],
+        "study_id": ["STU-TEST"],
+        "study_id_clean": ["STU-TEST"],
+        "patient_id": [None],
+        "clinic_id": ["CLN-01"],
+        "risk_flag": ["High"],
+        "gestational_age_weeks": [24.0],
+        "scan_date_parsed": [pd.Timestamp("2024-01-01")],
+        "risk_flag_status": ["Explicit clinical category"],
+        "outcome_clean": ["live birth"],
+        "notes_status": ["Plain text"],
+        "maternal_age_review_flag": [False],
+        "birth_weight_unit_review_flag": [False],
+        "early_review_evaluable": [True],
+    })
+
+    biometry = pd.DataFrame({
+        "source_row_number": [3],
+        "study_id": ["STU-TEST"],
+        "study_id_clean": ["STU-TEST"],
+        "image_path": ["image1.png"],
+        "bpd_mm_numeric": [60.0],
+        "hc_mm_numeric": [220.0],
+        "ac_mm_numeric": [190.0],
+        "fl_mm_numeric": [42.0],
+    })
+
+    result = create_quality_issues(studies, biometry)
+
+    issue = result.loc[
+        result["issue_type"] == "patient_id_missing"
+    ].iloc[0]
+
+    assert issue["source_dataset"] == "patient_studies"
+    assert issue["source_row_number"] == 7
+    assert issue["study_id"] == "STU-TEST"
+    assert issue["study_id_clean"] == "STU-TEST"
+    assert pd.isna(issue["patient_id"])
+    assert issue["clinic_id"] == "CLN-01"
+    assert issue["issue_type"] == "patient_id_missing"
+    assert issue["source_column"] == "patient_id"
+    assert pd.isna(issue["raw_value"])
+    assert issue["issue_detail"] == "Patient identifier is missing."

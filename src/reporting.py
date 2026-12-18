@@ -27,6 +27,9 @@ def build_clinic_summary(studies):
                 "total_biometry_records",
                 "mean_gestational_age_weeks",
                 "explicit_high_risk_label_studies",
+                "binary_risk_values_requiring_definition",
+                "numeric_risk_codes_requiring_mapping",
+                "unrecognized_risk_flag_studies",
                 "core_data_completeness_pct",
                 "early_review_evaluable_studies",
                 "early_review_flagged_studies",
@@ -53,6 +56,7 @@ def build_clinic_summary(studies):
         "early_review_flag",
         "gestational_age_weeks",
         "risk_flag_clean",
+        "risk_flag_status",
     ]
 
     missing_metrics = [
@@ -68,9 +72,17 @@ def build_clinic_summary(studies):
     frame = studies.copy()
 
     # Calculate completeness for each individual study.
-    frame["core_fields_present"] = (
-        frame[CORE_FIELDS].notna().sum(axis=1)
-    )
+    # Most core fields are present when non-null. The risk-field helper
+    # is Boolean, so False must count as "not supplied" rather than as
+    # a populated value merely because False is non-null.
+    core_presence = frame[CORE_FIELDS].notna().copy()
+
+    if "risk_flag_value_present" in CORE_FIELDS:
+        core_presence["risk_flag_value_present"] = (
+            frame["risk_flag_value_present"].fillna(False).astype(bool)
+        )
+
+    frame["core_fields_present"] = core_presence.sum(axis=1)
 
     frame["core_data_completeness_pct"] = (
         frame["core_fields_present"]
@@ -90,6 +102,22 @@ def build_clinic_summary(studies):
             explicit_high_risk_label_studies=(
                 "risk_flag_clean",
                 lambda values: int(values.eq("High").sum()),
+            ),
+            binary_risk_values_requiring_definition=(
+                "risk_flag_status",
+                lambda values: int(
+                    values.eq("Binary yes/no - meaning unverified").sum()
+                ),
+            ),
+            numeric_risk_codes_requiring_mapping=(
+                "risk_flag_status",
+                lambda values: int(
+                    values.eq("Numeric code - mapping required").sum()
+                ),
+            ),
+            unrecognized_risk_flag_studies=(
+                "risk_flag_status",
+                lambda values: int(values.eq("Unrecognized").sum()),
             ),
             core_data_completeness_pct=(
                 "core_data_completeness_pct", "mean"

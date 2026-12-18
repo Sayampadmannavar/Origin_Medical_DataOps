@@ -121,6 +121,11 @@ def normalize_gestational_age(value):
 
 
 def normalize_risk_flag(value):
+    """
+    Normalize only explicitly documented clinical risk categories.
+
+    Yes/No and numeric codes are deliberately not converted to High/Low.
+    """
     if pd.isna(value):
         return np.nan
 
@@ -129,10 +134,57 @@ def normalize_risk_flag(value):
     mapping = {
         "high": "High",
         "low": "Low",
-        "normal": "Normal"
+        "normal": "Normal",
     }
 
     return mapping.get(value, np.nan)
+
+
+def normalize_binary_risk_flag(value):
+    """
+    Normalize explicit textual yes/no variants without assigning
+    them a High/Low/Normal clinical meaning.
+
+    Numeric 1/0 values are intentionally not mapped because their
+    meaning must be confirmed from the source-system data dictionary.
+    """
+    if pd.isna(value):
+        return np.nan
+
+    value = str(value).strip().lower()
+
+    mapping = {
+        "yes": "Yes",
+        "y": "Yes",
+        "no": "No",
+        "n": "No",
+    }
+
+    return mapping.get(value, np.nan)
+
+
+def risk_flag_status(value):
+    """Describe the raw risk value without inventing clinical meaning."""
+    if pd.isna(value) or not str(value).strip():
+        return "Missing"
+
+    text = str(value).strip().lower()
+
+    if text in {"high", "low", "normal"}:
+        return "Explicit clinical category"
+
+    if text in {"yes", "y", "no", "n"}:
+        return "Binary yes/no - meaning unverified"
+
+    if text in {"1", "0"}:
+        return "Numeric code - mapping required"
+
+    return "Unrecognized"
+
+
+def has_risk_flag_value(value):
+    """Return whether a non-empty raw risk value was supplied."""
+    return not (pd.isna(value) or not str(value).strip())
 
 
 def normalize_outcome(value):
@@ -174,6 +226,13 @@ def normalize_manufacturer(value):
 
 
 def parse_notes(value):
+    """
+    Parse a JSON object from notes.
+
+    Non-JSON free text, malformed JSON and valid non-object JSON are not
+    converted into empty dictionaries for downstream structured analysis.
+    The original raw notes column is always preserved by clean_studies().
+    """
     if pd.isna(value) or not str(value).strip():
         return {}
 
@@ -185,19 +244,30 @@ def parse_notes(value):
 
 
 def notes_status(value):
+    """
+    Distinguish missing notes, JSON objects, other valid JSON,
+    malformed JSON-like text, and ordinary clinical free text.
+    """
     if pd.isna(value) or not str(value).strip():
         return "Missing"
 
+    text = str(value).strip()
+
     try:
-        parsed = json.loads(str(value).strip())
+        parsed = json.loads(text)
 
         if isinstance(parsed, dict):
-            return "Valid JSON"
+            return "Valid JSON object"
 
         return "Valid JSON, not object"
 
     except (json.JSONDecodeError, TypeError):
-        return "Invalid JSON"
+        # Ordinary clinical prose is not an attempted JSON document.
+        # A leading object/array delimiter indicates JSON-like input.
+        if text.startswith(("{", "[")):
+            return "Malformed JSON"
+
+        return "Plain text"
 
 
 def clean_studies(df):
@@ -219,14 +289,34 @@ def clean_studies(df):
         df["gestational_age_at_scan"].apply(normalize_gestational_age)
     )
 
+    # Keep explicit clinical categories separate from binary-like values.
     df["risk_flag_clean"] = df["risk_flag"].apply(normalize_risk_flag)
+
+    df["risk_flag_binary_clean"] = (
+        df["risk_flag"].apply(normalize_binary_risk_flag)
+    )
+
+    df["risk_flag_status"] = df["risk_flag"].apply(risk_flag_status)
+
+    # This is a completeness indicator only. It does not certify that
+    # the supplied risk value has a clinically validated interpretation.
+    df["risk_flag_value_present"] = (
+        df["risk_flag"].apply(has_risk_flag_value)
+    )
 
     df["outcome_clean"] = df["outcome"].apply(normalize_outcome)
 
     df["notes_status"] = df["notes"].apply(notes_status)
 
+    # Only valid JSON objects are expanded/serialized as structured notes.
+    # Plain text and malformed content remain available in the original
+    # "notes" column and are not replaced with "{}".
     df["notes_json"] = df["notes"].apply(
-        lambda x: json.dumps(parse_notes(x))
+        lambda value: (
+            json.dumps(parse_notes(value))
+            if notes_status(value) == "Valid JSON object"
+            else pd.NA
+        )
     )
 
     df["maternal_age_numeric"] = pd.to_numeric(
@@ -315,8 +405,24 @@ def main():
     )
 
     print(
-        "Missing/unmapped risk flags:",
-        cleaned_studies["risk_flag_clean"].isna().sum()
+        "Missing/unrecognized risk flags:",
+        cleaned_studies["risk_flag_status"].isin(
+            ["Missing", "Unrecognized"]
+        ).sum()
+    )
+
+    print(
+        "Binary yes/no values requiring source-definition confirmation:",
+        cleaned_studies["risk_flag_status"].eq(
+            "Binary yes/no - meaning unverified"
+        ).sum()
+    )
+
+    print(
+        "Numeric risk codes requiring a data dictionary:",
+        cleaned_studies["risk_flag_status"].eq(
+            "Numeric code - mapping required"
+        ).sum()
     )
 
     print(

@@ -4,10 +4,11 @@
   "exact_duplicate_study_rows_removed": 6,
   "patient_studies_after_deduplication": 450,
   "biometry_rows_retained": 438,
+  "studies_with_multiple_biometry_records": 8,
   "analysis_ready_rows": 458,
   "unmatched_patient_studies": 20,
   "unmatched_biometry_rows": 0,
-  "data_quality_issue_records": 792,
+  "data_quality_issue_records": 694,
   "early_review_flagged_studies": 67,
   "early_review_evaluable_studies": 365,
   "early_review_not_evaluable_studies": 85,
@@ -16,10 +17,11 @@
     "scan_date_parsed",
     "gestational_age_weeks",
     "maternal_age_numeric",
-    "risk_flag_clean"
+    "risk_flag_value_present"
   ],
   "core_completeness_definition": "Percentage of non-missing core fields per study, averaged by clinic.",
-  "high_risk_metric_definition": "Counts explicit normalized High labels only. Unknown and binary-like values are not classified.",
+  "high_risk_metric_definition": "Counts explicit normalized High labels only. Yes/No and numeric codes are not classified as High/Low/Normal.",
+  "risk_flag_completeness_definition": "A non-empty raw risk_flag value counts as populated for completeness only; this does not validate its clinical meaning.",
   "assumptions": [
     "Only exact duplicate patient-study rows are removed.",
     "Conflicting non-identical study IDs stop processing.",
@@ -27,7 +29,9 @@
     "Multiple biometry records per study are retained.",
     "Null join keys are never matched to each other.",
     "Missing clinical values are not imputed.",
-    "Binary-like risk values are not interpreted.",
+    "Explicit textual Yes/No values are normalized separately but are not mapped to High/Low/Normal without a data definition.",
+    "Numeric risk codes 1/0 are retained for review and are not mapped without a source-system data dictionary.",
+    "Risk-field completeness measures non-empty input, not semantic validity.",
     "Birth-weight units are not automatically converted.",
     "Early-review flags are operational, not diagnostic.",
     "Quality issue counts represent issue records, not unique patients or studies."

@@ -1,5 +1,4 @@
-
-from pathlib import Path
+﻿from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,5 +50,7 @@ CORE_FIELDS = [
     "scan_date_parsed",
     "gestational_age_weeks",
     "maternal_age_numeric",
-    "risk_flag_clean"
+    # Completeness measures whether a value was supplied, not whether
+    # its clinical meaning has been validated.
+    "risk_flag_value_present"
 ]
