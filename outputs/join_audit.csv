@@ -10,3 +10,4 @@ Unmatched patient studies,20
 Unmatched biometry rows,0
 Studies missing join keys,0
 Biometry missing join keys,0
+Ambiguous scan dates requiring confirmation,30

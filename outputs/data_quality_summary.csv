@@ -1,6 +1,8 @@
 issue_type,issue_record_count
 ac_hc_scale_or_definition_review,438
+ambiguous_scan_date_format,30
 biometry_image_path_missing,13
+birth_weight_missing,115
 birth_weight_unit_review,31
 early_review_not_evaluable,85
 gestational_age_review,85

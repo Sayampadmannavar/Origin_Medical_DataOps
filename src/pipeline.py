@@ -29,19 +29,13 @@ def add_issue(
     source_column,
     detail,
 ):
-    """
-    Append traceable data-quality issue records.
+    """Append source-traceable data-quality issue records."""
 
-    Each issue includes its original CSV row number, available record
-    identifiers, clinic context where available, and the raw value
-    from the affected source column.
-    """
     selected = frame.loc[mask.fillna(False)].copy()
 
     if selected.empty:
         return
 
-    # Preserve the source value before adding report metadata.
     if source_column in selected.columns:
         selected["raw_value"] = selected[source_column]
     else:
@@ -72,10 +66,10 @@ def add_issue(
         "raw_value",
         "issue_detail",
     ]
+
     if "ac_hc_ratio" in selected.columns:
         output_columns.append("ac_hc_ratio")
 
-    # Avoid duplicate column names if a context field is also a base field.
     output_columns = list(dict.fromkeys(output_columns))
 
     issues.append(selected[output_columns].copy())
@@ -123,8 +117,23 @@ def merge_studies_with_biometry(studies, biometry):
         biometry["study_id_clean"].notna()
     ].copy()
 
-    return studies.merge(
-        valid_biometry.drop(columns=["study_id"]),
+    # Give each source row number a clear name in the merged output.
+    study_merge = studies.rename(
+        columns={
+            "source_row_number": "study_source_row_number"
+        }
+    )
+
+    biometry_merge = valid_biometry.drop(
+        columns=["study_id"]
+    ).rename(
+        columns={
+            "source_row_number": "biometry_source_row_number"
+        }
+    )
+
+    return study_merge.merge(
+        biometry_merge,
         on="study_id_clean",
         how="left",
         validate="one_to_many",
@@ -175,7 +184,9 @@ def create_quality_issues(studies, biometry):
 
     issues = []
 
+    # --------------------------------------------------
     # Patient-study data issues
+    # --------------------------------------------------
 
     add_issue(
         issues,
@@ -229,14 +240,38 @@ def create_quality_issues(studies, biometry):
         "Missing or unparseable scan date.",
     )
 
+    # New: slash-separated dates with two possible interpretations.
+    # The parsed date is retained using the existing MM/DD/YYYY
+    # assumption; this issue requests source-owner confirmation.
+    if "scan_date_ambiguous_format_flag" in studies.columns:
+        add_issue(
+            issues,
+            studies,
+            studies["scan_date_ambiguous_format_flag"].fillna(False),
+            "patient_studies",
+            "ambiguous_scan_date_format",
+            "scan_date",
+            (
+                "Slash-separated date is valid under both MM/DD/YYYY "
+                "and DD/MM/YYYY interpretations. The existing "
+                "MM/DD/YYYY parsing assumption was retained. "
+                "Confirm the source-system date convention."
+            ),
+        )
+
     add_issue(
         issues,
         studies,
-        studies["risk_flag_status"].isin(["Missing", "Unrecognized"]),
+        studies["risk_flag_status"].isin(
+            ["Missing", "Unrecognized"]
+        ),
         "patient_studies",
         "risk_flag_review",
         "risk_flag",
-        "Missing or unrecognized risk value. No clinical category was inferred.",
+        (
+            "Missing or unrecognized risk value. "
+            "No clinical category was inferred."
+        ),
     )
 
     add_issue(
@@ -250,8 +285,8 @@ def create_quality_issues(studies, biometry):
         "risk_flag_semantics_review",
         "risk_flag",
         (
-            "Binary-like risk value is present, but its clinical meaning "
-            "must be confirmed from the source-system data dictionary. "
+            "Risk value is present, but its clinical meaning must be "
+            "confirmed from the source-system data dictionary. "
             "It was not converted to High, Low or Normal."
         ),
     )
@@ -299,9 +334,13 @@ def create_quality_issues(studies, biometry):
         "patient_studies",
         "maternal_age_review",
         "maternal_age",
-        "Outside broad automated review range 12-55. No correction applied.",
+        (
+            "Outside broad automated review range 12-55. "
+            "No correction applied."
+        ),
     )
 
+    # Existing suspicious-unit check.
     add_issue(
         issues,
         studies,
@@ -309,10 +348,64 @@ def create_quality_issues(studies, biometry):
         "patient_studies",
         "birth_weight_unit_review",
         "birth_weight_g",
-        "Value may indicate unit inconsistency. No automatic conversion applied.",
+        (
+            "Value may indicate unit inconsistency. "
+            "No automatic conversion applied."
+        ),
     )
 
-    # This column is created by apply_early_review_flags().
+    # New: distinguish missing, nonnumeric and nonpositive birth weights.
+    # These checks are conditional to preserve compatibility with
+    # smaller unit-test DataFrames that do not contain these columns.
+    if (
+        "birth_weight_g" in studies.columns
+        and "birth_weight_numeric" in studies.columns
+    ):
+        birth_weight_raw = studies["birth_weight_g"].astype("string")
+        birth_weight_missing = (
+            studies["birth_weight_g"].isna()
+            | birth_weight_raw.str.strip().eq("").fillna(False)
+        )
+
+        birth_weight_numeric = studies["birth_weight_numeric"]
+
+        add_issue(
+            issues,
+            studies,
+            birth_weight_missing,
+            "patient_studies",
+            "birth_weight_missing",
+            "birth_weight_g",
+            "Birth weight is missing. No value was imputed.",
+        )
+
+        add_issue(
+            issues,
+            studies,
+            ~birth_weight_missing & birth_weight_numeric.isna(),
+            "patient_studies",
+            "birth_weight_nonnumeric",
+            "birth_weight_g",
+            (
+                "Birth weight is present but cannot be converted "
+                "to a numeric value. Original value is preserved."
+            ),
+        )
+
+        add_issue(
+            issues,
+            studies,
+            birth_weight_numeric.notna()
+            & birth_weight_numeric.le(0),
+            "patient_studies",
+            "birth_weight_nonpositive",
+            "birth_weight_g",
+            (
+                "Birth weight is zero or negative. "
+                "Flagged for review; no correction applied."
+            ),
+        )
+
     add_issue(
         issues,
         studies,
@@ -320,10 +413,15 @@ def create_quality_issues(studies, biometry):
         "patient_studies",
         "early_review_not_evaluable",
         "gestational_age_at_scan",
-        "Cannot evaluate without valid gestational age and known clinic threshold.",
+        (
+            "Cannot evaluate without valid gestational age "
+            "and known clinic threshold."
+        ),
     )
 
+    # --------------------------------------------------
     # Biometry data issues
+    # --------------------------------------------------
 
     add_issue(
         issues,
@@ -346,10 +444,7 @@ def create_quality_issues(studies, biometry):
         "Image path is missing.",
     )
 
-    # Cross-measurement consistency screen. The threshold is a broad
-    # engineering heuristic, not a clinical reference range. A systematic
-    # pattern must be escalated for source-field/unit confirmation; never
-    # auto-correct the original measurement.
+    # Broad engineering screen only; not a clinical reference range.
     if "ac_hc_ratio_review_flag" in biometry.columns:
         add_issue(
             issues,
@@ -445,7 +540,7 @@ def run_pipeline():
     studies_clean = clean_studies(studies_raw)
     biometry_clean = clean_biometry(biometry_raw)
 
-    # Preserve original CSV row numbers.
+    # Preserve original CSV row numbers. Header is row 1.
     studies_clean["source_row_number"] = studies_clean.index + 2
     biometry_clean["source_row_number"] = biometry_clean.index + 2
 
@@ -459,7 +554,8 @@ def run_pipeline():
         index=False,
     )
 
-    # Dedicated review extract for clinical/source-system follow-up.
+    # 3. Dedicated AC/HC review extract.
+
     ac_hc_review_columns = [
         "source_row_number",
         "study_id",
@@ -470,20 +566,23 @@ def run_pipeline():
         "hc_mm_numeric",
         "ac_hc_ratio",
     ]
+
     ac_hc_review = biometry_clean.loc[
         biometry_clean["ac_hc_ratio_review_flag"],
         ac_hc_review_columns,
     ].copy()
+
     ac_hc_review["review_reason"] = (
-        "Potential scale/unit/field-definition mismatch; confirm with source owner. "
-        "No automatic correction applied."
+        "Potential scale/unit/field-definition mismatch; "
+        "confirm with source owner. No automatic correction applied."
     )
+
     ac_hc_review.to_csv(
         OUTPUT_DIR / "ac_hc_measurement_review.csv",
         index=False,
     )
 
-    # 3. Remove exact duplicate patient-study records.
+    # 4. Remove exact duplicate patient-study records.
 
     studies, exact_duplicates = split_exact_duplicate_studies(
         studies_raw,
@@ -495,7 +594,7 @@ def run_pipeline():
         index=False,
     )
 
-    # 4. Identify non-identical repeated study identifiers.
+    # 5. Identify non-identical repeated study identifiers.
 
     repeated = studies[
         studies["study_id_clean"].notna()
@@ -513,7 +612,7 @@ def run_pipeline():
             "Review outputs/nonidentical_repeated_study_ids.csv."
         )
 
-    # 5. Audit missing join keys.
+    # 6. Audit missing join keys.
 
     missing_study_key = studies[
         studies["study_id_clean"].isna()
@@ -533,7 +632,7 @@ def run_pipeline():
         index=False,
     )
 
-    # 6. Left join while retaining every patient study.
+    # 7. Left join while retaining every patient study.
 
     analysis = merge_studies_with_biometry(
         studies,
@@ -547,7 +646,7 @@ def run_pipeline():
         index=False,
     )
 
-    # 7. Find unmatched source records.
+    # 8. Find unmatched source records.
 
     valid_biometry_keys = set(
         biometry_clean.loc[
@@ -583,7 +682,7 @@ def run_pipeline():
         index=False,
     )
 
-    # 8. Build study-level metrics, not duplicated joined-row metrics.
+    # 9. Build study-level metrics, not duplicated joined-row metrics.
 
     biometry_counts = (
         biometry_clean[
@@ -620,9 +719,7 @@ def run_pipeline():
         OUTPUT_DIR / "clinic_summary.png",
     )
 
-    # 9. Generate detailed quality issues.
-    # Apply early-review flags BEFORE quality checks because
-    # create_quality_issues() uses early_review_evaluable.
+    # 10. Generate detailed quality issues.
 
     studies_for_quality = apply_early_review_flags(studies)
 
@@ -643,7 +740,13 @@ def run_pipeline():
         index=False,
     )
 
-    # 10. Create join audit.
+    # 11. Create join audit.
+
+    ambiguous_date_count = (
+        int(studies["scan_date_ambiguous_format_flag"].fillna(False).sum())
+        if "scan_date_ambiguous_format_flag" in studies.columns
+        else 0
+    )
 
     join_audit = pd.DataFrame(
         [
@@ -661,6 +764,7 @@ def run_pipeline():
             ("Unmatched biometry rows", len(unmatched_biometry)),
             ("Studies missing join keys", len(missing_study_key)),
             ("Biometry missing join keys", len(missing_biometry_key)),
+            ("Ambiguous scan dates requiring confirmation", ambiguous_date_count),
         ],
         columns=["check", "count"],
     )
@@ -670,7 +774,7 @@ def run_pipeline():
         index=False,
     )
 
-    # 11. Generate run metadata.
+    # 12. Generate run metadata.
 
     metadata = {
         "patient_study_input_rows": int(len(studies_raw)),
@@ -685,6 +789,7 @@ def run_pipeline():
         "unmatched_patient_studies": int(len(unmatched_studies)),
         "unmatched_biometry_rows": int(len(unmatched_biometry)),
         "data_quality_issue_records": int(len(quality)),
+        "ambiguous_scan_date_records": ambiguous_date_count,
         "ac_hc_scale_or_definition_review_records": int(
             biometry_clean["ac_hc_ratio_review_flag"].sum()
         ),
@@ -717,15 +822,17 @@ def run_pipeline():
             "Multiple biometry records per study are retained.",
             "Null join keys are never matched to each other.",
             "Missing clinical values are not imputed.",
-            "Explicit textual Yes/No values are normalized separately but "
-            "are not mapped to High/Low/Normal without a data definition.",
-            "Numeric risk codes 1/0 are retained for review and are not "
-            "mapped without a source-system data dictionary.",
+            "Explicit textual Yes/No values are not mapped to High/Low/Normal.",
+            "Numeric risk codes are not mapped without a source data dictionary.",
             "Risk-field completeness measures non-empty input, not semantic validity.",
             "Birth-weight units are not automatically converted.",
+            "Missing, nonnumeric and nonpositive birth weights are separately flagged.",
+            "Ambiguous slash-separated dates retain the MM/DD/YYYY assumption "
+            "and require source-system confirmation.",
             "AC/HC ratio outside 0.5-1.5 is an engineering review flag only, "
-            "not a clinical reference range; original measurements are preserved "
-            "pending confirmation of units and field definition.",
+            "not a clinical reference range.",
+            "Original measurements are preserved pending confirmation of units "
+            "and field definition.",
             "Early-review flags are operational, not diagnostic.",
             "Quality issue counts represent issue records, "
             "not unique patients or studies.",
@@ -737,7 +844,7 @@ def run_pipeline():
         encoding="utf-8",
     )
 
-    # 12. Print pipeline results.
+    # 13. Print pipeline results.
 
     print("\nPIPELINE COMPLETED SUCCESSFULLY")
     print("=" * 45)
@@ -750,21 +857,19 @@ def run_pipeline():
     print("Unmatched patient studies:", len(unmatched_studies))
     print("Unmatched biometry rows:", len(unmatched_biometry))
     print("Data quality issue records:", len(quality))
+    print("Ambiguous scan dates requiring confirmation:", ambiguous_date_count)
     print(
         "AC/HC scale-or-definition review records:",
         int(biometry_clean["ac_hc_ratio_review_flag"].sum()),
     )
-
     print(
         "Early-review flagged studies:",
         int(study_metrics["early_review_flag"].sum()),
     )
-
     print(
         "Early-review evaluable studies:",
         int(study_metrics["early_review_evaluable"].sum()),
     )
-
     print(
         "Early-review not evaluable studies:",
         int((~study_metrics["early_review_evaluable"]).sum()),

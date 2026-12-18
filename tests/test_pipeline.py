@@ -8,6 +8,7 @@ from src.data_cleaning import (
     parse_notes,
     notes_status,
     parse_scan_date,
+    is_ambiguous_scan_date,
     clean_studies,
     normalize_risk_flag,
     normalize_binary_risk_flag,
@@ -109,6 +110,45 @@ def test_invalid_scan_date():
     assert pd.isna(parse_scan_date("invalid"))
 
 
+def test_ambiguous_scan_date_detection():
+    assert is_ambiguous_scan_date("03/05/2024") is True
+    assert is_ambiguous_scan_date("12/11/2024") is True
+    assert is_ambiguous_scan_date("05/05/2024") is False
+
+
+def test_unambiguous_scan_date_detection():
+    assert is_ambiguous_scan_date("15/05/2024") is False
+    assert is_ambiguous_scan_date("05/15/2024") is False
+    assert is_ambiguous_scan_date("2024-05-15") is False
+
+
+def test_clean_studies_creates_ambiguous_date_flag():
+    source = pd.DataFrame({
+        "study_id": ["STU-001", "STU-002"],
+        "patient_id": ["P1", "P2"],
+        "clinic_id": ["CLN-01", "CLN-01"],
+        "scan_date": ["03/05/2024", "2024-05-15"],
+        "gestational_age_at_scan": ["24 weeks", "25 weeks"],
+        "maternal_age": ["30", "29"],
+        "risk_flag": ["High", "Low"],
+        "birth_weight_g": ["3000", "3100"],
+        "outcome": ["Live Birth", "Live Birth"],
+        "notes": ["", ""],
+    })
+
+    result = clean_studies(source)
+
+    assert result["scan_date_ambiguous_format_flag"].tolist() == [
+        True,
+        False,
+    ]
+
+    # Existing MM/DD/YYYY assumption remains unchanged.
+    assert result.loc[0, "scan_date_parsed"] == pd.Timestamp(
+        "2024-03-05"
+    )
+
+
 # --------------------------------------------------
 # 5. Early-review tests
 # --------------------------------------------------
@@ -196,6 +236,29 @@ def test_join_retains_multiple_biometry_records():
     assert len(result) == 2
 
 
+def test_join_uses_clear_source_row_column_names():
+    studies = pd.DataFrame({
+        "study_id_clean": ["STU-001"],
+        "study_source_row_number": [7],
+        "patient_id": ["P1"],
+    })
+
+    biometry = pd.DataFrame({
+        "study_id": ["STU-001"],
+        "study_id_clean": ["STU-001"],
+        "biometry_source_row_number": [3],
+        "bpd_mm_numeric": [120.0],
+    })
+
+    result = merge_studies_with_biometry(
+        studies,
+        biometry,
+    )
+
+    assert "study_source_row_number" in result.columns
+    assert "biometry_source_row_number" in result.columns
+
+
 # --------------------------------------------------
 # 7. Duplicate handling tests
 # --------------------------------------------------
@@ -268,7 +331,10 @@ def test_clinic_summary_counts_explicit_high_labels():
         "maternal_age_numeric": [30, 29],
         "risk_flag_clean": ["High", "Low"],
         "risk_flag_value_present": [True, True],
-        "risk_flag_status": ["Explicit clinical category", "Explicit clinical category"],
+        "risk_flag_status": [
+            "Explicit clinical category",
+            "Explicit clinical category",
+        ],
         "has_biometry": [True, False],
         "biometry_record_count": [2, 0],
         "early_review_evaluable": [True, True],
@@ -277,21 +343,10 @@ def test_clinic_summary_counts_explicit_high_labels():
 
     result = build_clinic_summary(frame)
 
-    assert result.loc[
-        0, "total_studies"
-    ] == 2
-
-    assert result.loc[
-        0, "studies_with_biometry"
-    ] == 1
-
-    assert result.loc[
-        0, "total_biometry_records"
-    ] == 2
-
-    assert result.loc[
-        0, "explicit_high_risk_label_studies"
-    ] == 1
+    assert result.loc[0, "total_studies"] == 2
+    assert result.loc[0, "studies_with_biometry"] == 1
+    assert result.loc[0, "total_biometry_records"] == 2
+    assert result.loc[0, "explicit_high_risk_label_studies"] == 1
 
 
 def test_empty_clinic_summary():
@@ -300,10 +355,6 @@ def test_empty_clinic_summary():
     )
 
     assert result.empty
-
-
-
-
 
 
 # --------------------------------------------------
@@ -402,15 +453,9 @@ def test_false_risk_presence_counts_as_missing_for_completeness():
 
     result = build_clinic_summary(frame)
 
-    # First study: 4 of 5 core fields present = 80%.
-    # Second study: 5 of 5 core fields present = 100%.
-    # Clinic average = 90%.
     assert result.loc[
         0, "core_data_completeness_pct"
     ] == pytest.approx(90.0)
-
-
-
 
 
 # --------------------------------------------------
@@ -479,7 +524,9 @@ def test_ac_hc_scale_anomaly_is_flagged_without_changing_raw_values():
         "sonographer_id": ["SG-01"],
         "image_path": ["image.png"],
     })
+
     result = clean_biometry(source)
+
     assert float(result.loc[0, "ac_mm"]) == pytest.approx(66.0)
     assert result.loc[0, "ac_hc_ratio"] == pytest.approx(0.3)
     assert bool(result.loc[0, "ac_hc_ratio_review_flag"]) is True
@@ -496,13 +543,16 @@ def test_ac_hc_ratio_inside_broad_engineering_band_is_not_flagged():
         "sonographer_id": ["SG-01"],
         "image_path": ["image.png"],
     })
+
     result = clean_biometry(source)
+
     assert result.loc[0, "ac_hc_ratio"] == pytest.approx(0.9)
     assert bool(result.loc[0, "ac_hc_ratio_review_flag"]) is False
 
 
 def test_required_column_validation_fails_clearly():
     frame = pd.DataFrame({"study_id": ["STU-001"]})
+
     with pytest.raises(ValueError, match="missing required columns"):
         validate_columns(
             frame,
@@ -511,15 +561,21 @@ def test_required_column_validation_fails_clearly():
         )
 
 
+# --------------------------------------------------
+# 15. Full pipeline integration test
+# --------------------------------------------------
+
 def test_full_pipeline_outputs_reconcile(tmp_path, monkeypatch):
     from pathlib import Path
     import shutil
 
     project_data = Path(__file__).resolve().parents[1] / "data"
+
     studies_copy = tmp_path / "patient_studies.csv"
     biometry_copy = tmp_path / "fetal_biometry.csv"
     shutil.copy2(project_data / "patient_studies.csv", studies_copy)
     shutil.copy2(project_data / "fetal_biometry.csv", biometry_copy)
+
     output_dir = tmp_path / "outputs"
 
     monkeypatch.setattr(pipeline_module, "STUDIES_FILE", studies_copy)
@@ -530,20 +586,58 @@ def test_full_pipeline_outputs_reconcile(tmp_path, monkeypatch):
 
     assert len(analysis) == 458
     assert len(clinic_summary) == 7
+
     assert (output_dir / "analysis_ready.csv").exists()
     assert (output_dir / "clinic_summary.csv").exists()
     assert (output_dir / "join_audit.csv").exists()
     assert (output_dir / "ac_hc_measurement_review.csv").exists()
-    assert len(pd.read_csv(output_dir / "ac_hc_measurement_review.csv")) == 438
+    assert (output_dir / "data_quality_issues.csv").exists()
+    assert (output_dir / "data_quality_summary.csv").exists()
+    assert (output_dir / "run_metadata.json").exists()
 
-    audit = pd.read_csv(output_dir / "join_audit.csv").set_index("check")["count"]
+    assert len(
+        pd.read_csv(output_dir / "ac_hc_measurement_review.csv")
+    ) == 438
+
+    audit = (
+        pd.read_csv(output_dir / "join_audit.csv")
+        .set_index("check")["count"]
+    )
+
     assert audit["Studies after deduplication"] == 450
     assert audit["Biometry rows retained"] == 438
     assert audit["Unmatched patient studies"] == 20
     assert audit["Unmatched biometry rows"] == 0
+    assert audit["Ambiguous scan dates requiring confirmation"] == len(
+    quality.loc[
+        quality["issue_type"] == "ambiguous_scan_date_format"
+    ]
+)
+
+    # Verify source row identifiers are clearly named after the join.
+    assert "study_source_row_number" in analysis.columns
+    assert "biometry_source_row_number" in analysis.columns
 
     ac_issues = quality.loc[
         quality["issue_type"] == "ac_hc_scale_or_definition_review"
     ]
+
     assert len(ac_issues) == 438
     assert ac_issues["ac_hc_ratio"].notna().all()
+
+    # Verify ambiguous date issues are present and traceable.
+    date_issues = quality.loc[
+        quality["issue_type"] == "ambiguous_scan_date_format"
+    ]
+
+    assert len(date_issues) == 30
+    assert date_issues["source_row_number"].notna().all()
+    assert date_issues["raw_value"].notna().all()
+
+    # Verify missing birth weights are separately represented.
+    birth_weight_issues = quality.loc[
+        quality["issue_type"] == "birth_weight_missing"
+    ]
+
+    assert len(birth_weight_issues) > 0
+    assert birth_weight_issues["source_row_number"].notna().all()

@@ -38,7 +38,8 @@ def parse_scan_date(value):
             )
 
         if re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", text):
-            # Explicit assumption: MM/DD/YYYY
+            # Existing assumption: MM/DD/YYYY.
+            # Ambiguous dates are separately flagged for review.
             return pd.to_datetime(
                 text, format="%m/%d/%Y", errors="coerce"
             )
@@ -47,6 +48,30 @@ def parse_scan_date(value):
         return pd.NaT
 
     return pd.NaT
+
+
+def is_ambiguous_scan_date(value):
+    """
+    Flag slash-separated dates where both MM/DD and DD/MM
+    interpretations are possible and produce different dates.
+
+    This function does not change the existing date-parsing assumption.
+    """
+    if pd.isna(value):
+        return False
+
+    text = str(value).strip()
+
+    if not re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", text):
+        return False
+
+    first, second, _year = map(int, text.split("/"))
+
+    return (
+        1 <= first <= 12
+        and 1 <= second <= 12
+        and first != second
+    )
 
 
 def scan_date_parse_status(value):
@@ -144,9 +169,6 @@ def normalize_binary_risk_flag(value):
     """
     Normalize explicit textual yes/no variants without assigning
     them a High/Low/Normal clinical meaning.
-
-    Numeric 1/0 values are intentionally not mapped because their
-    meaning must be confirmed from the source-system data dictionary.
     """
     if pd.isna(value):
         return np.nan
@@ -262,8 +284,6 @@ def notes_status(value):
         return "Valid JSON, not object"
 
     except (json.JSONDecodeError, TypeError):
-        # Ordinary clinical prose is not an attempted JSON document.
-        # A leading object/array delimiter indicates JSON-like input.
         if text.startswith(("{", "[")):
             return "Malformed JSON"
 
@@ -285,11 +305,15 @@ def clean_studies(df):
         scan_date_parse_status
     )
 
+    # New: flag ambiguous slash-separated dates for source-owner review.
+    df["scan_date_ambiguous_format_flag"] = (
+        df["scan_date"].apply(is_ambiguous_scan_date)
+    )
+
     df["gestational_age_weeks"] = (
         df["gestational_age_at_scan"].apply(normalize_gestational_age)
     )
 
-    # Keep explicit clinical categories separate from binary-like values.
     df["risk_flag_clean"] = df["risk_flag"].apply(normalize_risk_flag)
 
     df["risk_flag_binary_clean"] = (
@@ -298,8 +322,6 @@ def clean_studies(df):
 
     df["risk_flag_status"] = df["risk_flag"].apply(risk_flag_status)
 
-    # This is a completeness indicator only. It does not certify that
-    # the supplied risk value has a clinically validated interpretation.
     df["risk_flag_value_present"] = (
         df["risk_flag"].apply(has_risk_flag_value)
     )
@@ -308,9 +330,6 @@ def clean_studies(df):
 
     df["notes_status"] = df["notes"].apply(notes_status)
 
-    # Only valid JSON objects are expanded/serialized as structured notes.
-    # Plain text and malformed content remain available in the original
-    # "notes" column and are not replaced with "{}".
     df["notes_json"] = df["notes"].apply(
         lambda value: (
             json.dumps(parse_notes(value))
@@ -354,8 +373,7 @@ def clean_biometry(df):
             df[column], errors="coerce"
         )
 
-    # Cross-field engineering screen only. This is not a clinical diagnosis
-    # or a replacement for validated gestational-age reference charts.
+    # Cross-field engineering screen only. Not a clinical diagnosis.
     from src.config import (
         AC_HC_RATIO_REVIEW_MIN,
         AC_HC_RATIO_REVIEW_MAX,
@@ -367,14 +385,18 @@ def clean_biometry(df):
         & df["ac_mm_numeric"].gt(0)
         & df["hc_mm_numeric"].gt(0)
     )
+
     df["ac_hc_ratio"] = pd.NA
+
     df.loc[valid_pair, "ac_hc_ratio"] = (
         df.loc[valid_pair, "ac_mm_numeric"]
         / df.loc[valid_pair, "hc_mm_numeric"]
     )
+
     df["ac_hc_ratio"] = pd.to_numeric(
         df["ac_hc_ratio"], errors="coerce"
     )
+
     df["ac_hc_ratio_review_flag"] = (
         valid_pair
         & (
@@ -431,6 +453,11 @@ def main():
     print(
         "Unparsed scan dates:",
         cleaned_studies["scan_date_parsed"].isna().sum()
+    )
+
+    print(
+        "Ambiguous scan dates requiring confirmation:",
+        cleaned_studies["scan_date_ambiguous_format_flag"].sum()
     )
 
     print(
