@@ -1,4 +1,4 @@
-﻿# Origin Medical — Clinical Data Operations Pipeline
+# Origin Medical — Clinical Data Operations Pipeline
 
 ## Project Overview
 
@@ -162,7 +162,7 @@ Execute:
 python -m pytest -v
 ```
 
-The test suite contains 38 tests, including unit tests for cleaning and validation plus an end-to-end integration test. Run `python -m pytest -v` to execute them in the current environment.
+The test suite contains 42 tests, including unit tests for cleaning and validation plus an end-to-end integration test. Run `python -m pytest -v` to execute them in the current environment.
 
 ## Output Files
 
