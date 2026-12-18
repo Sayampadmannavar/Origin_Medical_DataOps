@@ -1,4 +1,4 @@
-clinic_id,total_studies,studies_with_biometry,total_biometry_records,mean_gestational_age_weeks,high_risk_studies,core_data_completeness_pct,early_review_evaluable_studies,early_review_flagged_studies,studies_without_biometry,early_review_not_evaluable,early_review_flag_pct_of_evaluable
+clinic_id,total_studies,studies_with_biometry,total_biometry_records,mean_gestational_age_weeks,explicit_high_risk_label_studies,core_data_completeness_pct,early_review_evaluable_studies,early_review_flagged_studies,studies_without_biometry,early_review_not_evaluable,early_review_flag_pct_of_evaluable
 CLN-01,69,65,67,23.597094430992737,9,83.76811594202898,59,12,4,10,20.33898305084746
 CLN-02,71,69,69,25.00576441102757,4,80.0,57,5,2,14,8.771929824561402
 CLN-03,52,50,50,24.990697674418602,8,82.6923076923077,43,3,2,9,6.976744186046512

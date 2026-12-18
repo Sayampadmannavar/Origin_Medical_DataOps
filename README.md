@@ -1,173 +1,189 @@
-﻿# Origin Medical – Data Operations Engineering Challenge
+﻿# Origin Medical — Clinical Data Operations Pipeline
 
-## 1. Project Overview
+## Project Overview
 
-This project repairs and improves a data pipeline that processes synthetic prenatal ultrasound study metadata and corresponding fetal biometry measurements.
+This project implements a Python-based clinical data operations pipeline for cleaning, validating, integrating, and analyzing fetal ultrasound study data.
 
-The pipeline validates, cleans, integrates, and analyzes the supplied datasets to produce analysis-ready data, data-quality reports, and clinic-level summaries.
+It processes two datasets:
 
-## 2. Project Structure
+- `patient_studies.csv` — patient, clinic, scan, gestational age, risk, outcome, and clinical notes information.
+- `fetal_biometry.csv` — ultrasound biometric measurements, device manufacturer, sonographer, and image-path information.
+
+The objective is to transform raw clinical datasets into structured, analysis-ready outputs while identifying data-quality issues and preserving an audit trail.
+
+## Key Features
+
+### 1. Data Cleaning and Standardization
+
+- Normalizes study identifiers.
+- Converts gestational age values into numeric weeks.
+- Parses scan dates into standardized date values.
+- Converts numeric fields into appropriate data types.
+- Standardizes risk, outcome, and device manufacturer values.
+- Parses clinical notes safely as JSON.
+- Records parsing and data-quality statuses instead of silently discarding problematic values.
+
+### 2. Data Validation
+
+- Checks required columns in both datasets.
+- Identifies missing and invalid values.
+- Detects duplicate study records.
+- Identifies missing study identifiers and image paths.
+- Checks biometric measurements for missing, non-numeric, or non-positive values.
+
+### 3. Dataset Integration
+
+- Integrates patient study records with fetal biometry records.
+- Uses normalized study identifiers for matching.
+- Preserves patient study records even when a matching biometry record is unavailable.
+- Supports multiple biometry records associated with a study.
+- Produces unmatched-record and join-audit reports.
+
+### 4. Data Quality Reporting
+
+Generates structured reports containing:
+
+- Data-quality issue details.
+- Issue counts by category.
+- Source dataset and source row information.
+- Clinic-level summaries.
+- Pipeline execution metadata.
+
+### 5. Early Review Flagging
+
+Applies configurable clinic-specific gestational-age thresholds to identify records requiring early review.
+
+These flags are operational data-review indicators and are not clinical diagnoses or medical recommendations.
+
+### 6. Automated Testing
+
+The project includes automated tests using `pytest` to validate:
+
+- Gestational-age parsing.
+- Study ID normalization.
+- JSON notes handling.
+- Scan-date parsing.
+- Early-review flagging.
+- Dataset joining.
+- Duplicate handling.
+- Data-quality summaries.
+- Clinic-level reporting.
+
+## Project Structure
 
 ```text
 Origin_Medical_DataOps/
+│
 ├── data/
 │   ├── patient_studies.csv
-│   ├── fetal_biometry.csv
-│   └── pipeline_with_bugs.py
+│   └── fetal_biometry.csv
+│
 ├── src/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── data_cleaning.py
 │   ├── data_validation.py
-│   ├── reporting.py
-│   └── pipeline.py
+│   ├── pipeline.py
+│   └── reporting.py
+│
 ├── tests/
 │   └── test_pipeline.py
+│
 ├── outputs/
+│
 ├── requirements.txt
-└── README.md
+├── README.md
+└── .gitignore
 ```
 
-## 3. Technologies Used
+## Technologies Used
 
-- Python 3.12
+- Python
 - Pandas
 - NumPy
 - Matplotlib
 - Pytest
 - JSON
+- pathlib
 
-## 4. Installation
+## Installation and Setup
 
-Create and activate a virtual environment:
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Sayampadmannavar/Origin_Medical_DataOps.git
+cd Origin_Medical_DataOps
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+### 3. Activate the virtual environment
+
+**Windows PowerShell:**
 
 ```powershell
-py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+### 4. Install dependencies
 
-```powershell
-python -m pip install --upgrade pip
+```bash
 pip install -r requirements.txt
 ```
 
-## 5. Running the Pipeline
+## Running the Project
 
-Run input validation:
+Run the data-cleaning module:
 
-```powershell
-python -m src.data_validation
-```
-
-Run data cleaning:
-
-```powershell
+```bash
 python -m src.data_cleaning
 ```
 
 Run the complete pipeline:
 
-```powershell
+```bash
 python -m src.pipeline
 ```
 
-Run automated tests:
+The pipeline generates cleaned datasets, integrated analysis data, data-quality reports, join audits, clinic summaries, and execution metadata in the `outputs/` directory.
 
-```powershell
+## Running Automated Tests
+
+Execute:
+
+```bash
 python -m pytest -v
 ```
 
-## 6. Data Cleaning and Engineering Decisions
+The current test suite contains 22 tests, all of which passed in the development environment.
 
-- Removed exact duplicate patient-study records.
-- Normalized study identifiers before joining.
-- Converted supported gestational-age formats into decimal weeks.
-- Flagged invalid or out-of-range gestational-age values.
-- Handled malformed JSON notes safely.
-- Preserved missing clinical values instead of inventing replacements.
-- Flagged suspicious maternal-age and ambiguous birth-weight values rather than silently modifying them.
-- Preserved multiple biometry records associated with a study.
-- Used a left join to retain patient studies without matching biometry records.
-- Detected non-identical repeated study identifiers for review.
+## Output Files
 
-## 7. Pipeline Execution Results
+The pipeline generates outputs including:
 
-The successful pipeline run reported:
+| Output | Purpose |
+|---|---|
+| `analysis_ready.csv` | Integrated analysis-ready dataset |
+| `biometry_cleaned_all_rows.csv` | Cleaned biometry records |
+| `data_quality_issues.csv` | Record-level quality issues |
+| `data_quality_summary.csv` | Aggregated quality issue counts |
+| `join_audit.csv` | Dataset integration audit |
+| `clinic_summary.csv` | Clinic-level metrics |
+| `clinic_summary.png` | Clinic-level visualization |
+| `run_metadata.json` | Pipeline execution metadata |
 
-| Metric | Result |
-|---|---:|
-| Original patient-study rows | 456 |
-| Original biometry rows | 438 |
-| Exact duplicate study rows removed | 6 |
-| Patient studies after deduplication | 450 |
-| Biometry rows retained | 438 |
-| Final joined rows | 458 |
-| Unmatched patient studies | 20 |
-| Unmatched biometry rows | 0 |
-| Data-quality issue rows | 769 |
-| Early-review flagged studies | 67 |
-| Early-review evaluable studies | 365 |
-| Early-review not evaluable studies | 85 |
+## Data Handling and Limitations
 
-These figures are from the successful local execution recorded for this project.
+- Original input CSV files are retained; cleaning operations create standardized fields and derived outputs.
+- Missing or invalid values are identified and reported rather than automatically treated as valid observations.
+- Study identifiers are normalized before joining.
+- Date interpretation follows the parsing rules implemented in the cleaning module. Ambiguous date formats should be reviewed against the source-system convention.
+- Configured early-review thresholds are data-processing rules, not substitutes for clinical validation.
 
-## 8. Additional Metric and Visualization
+## Project Objective
 
-The project includes a clinic-level core-data completeness metric and a clinic summary visualization.
-
-It also reports early-review flags using the supplied clinic-specific operational thresholds.
-
-These flags are intended for data review and workflow prioritization. They are not medical diagnoses or clinical recommendations.
-
-## 9. Main Outputs
-
-The outputs directory contains:
-
-- `analysis_ready.csv` – integrated analysis-ready dataset.
-- `studies_cleaned_all_rows.csv` – cleaned patient-study records.
-- `biometry_cleaned_all_rows.csv` – cleaned biometry records.
-- `clinic_summary.csv` – clinic-level summary metrics.
-- `clinic_summary.png` – clinic-level visualization.
-- `data_quality_issues.csv` – detailed data-quality findings.
-- `data_quality_summary.csv` – summarized data-quality findings.
-- `join_audit.csv` – join reconciliation report.
-- `unmatched_patient_studies.csv` – unmatched patient-study records.
-- `unmatched_biometry_rows.csv` – unmatched biometry records.
-- `run_metadata.json` – pipeline execution metadata.
-
-## 10. Testing
-
-The project includes six automated tests covering:
-
-- Gestational-age conversion.
-- Invalid gestational-age handling.
-- Study-ID normalization.
-- Safe handling of malformed JSON.
-- Early-review flagging and unknown values.
-- Missing gestational age and non-evaluable cases.
-
-Latest recorded result: **6 tests passed**.
-
-## 11. AI Tool Usage Disclosure
-
-ChatGPT was used as an assistance tool for understanding the starter pipeline, debugging, discussing data-cleaning approaches, and improving documentation and test coverage.
-
-The implementation and assumptions were reviewed through local execution, inspection of generated outputs, and automated tests. Clinical data decisions were treated conservatively: ambiguous values were flagged rather than silently changed.
-
-## 12. Future Improvements
-
-With more time or for production deployment, I would consider:
-
-- Adding structured logging and configurable error handling.
-- Implementing stronger schema and data-contract validation.
-- Processing larger datasets incrementally or in batches.
-- Adding automated pipeline monitoring and alerting.
-- Storing outputs in cloud object storage.
-- Adding versioned data snapshots and reproducible pipeline runs.
-- Expanding unit and integration test coverage.
-
----
-
-**Project:** Origin Medical Data Operations Engineering Role Challenge
+To demonstrate reliable clinical data engineering practices through reproducible data cleaning, validation, dataset integration, quality monitoring, auditability, and automated testing.

@@ -1,21 +1,21 @@
-study_id,patient_id,clinic_id,scan_date,gestational_age_at_scan,maternal_age,risk_flag,birth_weight_g,outcome,notes,study_id_clean,gestational_age_weeks,risk_flag_clean,outcome_clean,notes_status,notes_json,maternal_age_numeric,maternal_age_review_flag,birth_weight_numeric,birth_weight_unit_review_flag
-STU-00180,PT-1180,CLN-06,26-Jul-2025,30.0,18,N,,,,STU-00180,30.0,,,Missing,{},18,False,,False
-STU-00030,PT-1030,CLN-04,06-Sep-2024,32.1,20,yes,2869.0,LiveBirth,"{""twin"": false, ""presentation"": ""transverse""}",STU-00030,32.1,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""transverse""}",20,False,2869.0,False
-STU-00169,PT-1169,CLN-01,05/29/2025,27.8,32,1,,,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00169,27.8,,,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",32,False,,False
-STU-00229,PT-1229,CLN-01,2025-05-08,23.9,20,,3461.0,LiveBirth,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00229,23.9,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",20,False,3461.0,False
-STU-00121,PT-1121,CLN-07,28-Nov-2024,-4,40,N,3245.0,live_birth,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00121,,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",40,False,3245.0,False
-STU-00146,PT-1146,CLN-06,30-Apr-2024,205,35,N,2772.0,Live Birth ,,STU-00146,,,Live Birth,Missing,{},35,False,2772.0,False
-STU-00043,PT-1043,CLN-04,10-Nov-2025,23w2d,39,1,3574.0,Live Birth ,"{""twin"": false, ""presentation"": ""breech"",}",STU-00043,23.285714285714285,,Live Birth,Invalid JSON,{},39,False,3574.0,False
-STU-00377,PT-1377,CLN-03,2024-01-09,23w1d,32,yes,3637.0,LiveBirth,,STU-00377,23.142857142857142,,Live Birth,Missing,{},32,False,3637.0,False
-STU-00178,PT-1178,CLN-06,2025-12-29T00:00:00Z,16w0d,19,0,3683.0,Stillbirth,,STU-00178,16.0,,Stillbirth,Missing,{},19,False,3683.0,False
-STU-00220,PT-1220,CLN-05,2025-08-27,39w6d,18,no ,3189.0,live_birth,,STU-00220,39.857142857142854,,Live Birth,Missing,{},18,False,3189.0,False
-STU-00342,PT-1342,CLN-01,2025-02-09,22w1d,20,Normal,2551.0,live_birth,,STU-00342,22.142857142857142,Normal,Live Birth,Missing,{},20,False,2551.0,False
-STU-00327,PT-1327,CLN-04,12/12/2024,26 weeks,25,no ,,,Follow-up recommended in 4 weeks.,STU-00327,26.0,,,Invalid JSON,{},25,False,,False
-STU-00366,PT-1366,CLN-06,13-Oct-2025,27w6d,22,Y,3017.0,Live birth,"Routine anatomy scan, no abnormalities noted.",STU-00366,27.857142857142858,,Live Birth,Invalid JSON,{},22,False,3017.0,False
-STU-00270,PT-1270,CLN-07,2024-10-19,24.5,34,no ,3487.0,Live birth,,STU-00270,24.5,,Live Birth,Missing,{},34,False,3487.0,False
-STU-00065,PT-1065,CLN-04,11/13/2024,146,35,,,,,STU-00065,,,,Missing,{},35,False,,False
-STU-00372,PT-1372,CLN-02,05/10/2024,24w1d,27,y,,,"Routine anatomy scan, no abnormalities noted.",STU-00372,24.142857142857142,,,Invalid JSON,{},27,False,,False
-STU-00419,PT-1419,CLN-02,2025-07-10T00:00:00Z,-4,34,Low,3280.0,Stillbirth,Patient reports normal fetal movement.,STU-00419,,Low,Stillbirth,Invalid JSON,{},34,False,3280.0,False
-STU-00142,PT-1142,CLN-03,2025-10-23,,35,N,,,,STU-00142,,,,Missing,{},35,False,,False
-STU-00051,PT-1051,CLN-01,2025-11-22,17 weeks,36,y,,,"{""twin"": false, ""presentation"": ""breech""}",STU-00051,17.0,,,Valid JSON,"{""twin"": false, ""presentation"": ""breech""}",36,False,,False
-STU-00394,PT-1394,CLN-05,2024-07-03T00:00:00Z,17w2d,19,y,2787.0,Live Birth ,"{""twin"": false, ""presentation"": ""breech""}",STU-00394,17.285714285714285,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""breech""}",19,False,2787.0,False
+study_id,patient_id,clinic_id,scan_date,gestational_age_at_scan,maternal_age,risk_flag,birth_weight_g,outcome,notes,study_id_clean,scan_date_parsed,scan_date_parse_status,gestational_age_weeks,risk_flag_clean,outcome_clean,notes_status,notes_json,maternal_age_numeric,maternal_age_review_flag,birth_weight_numeric,birth_weight_unit_review_flag,source_row_number
+STU-00180,PT-1180,CLN-06,26-Jul-2025,30.0,18,N,,,,STU-00180,2025-07-26,Parsed: DD-Mon-YYYY,30.0,,,Missing,{},18,False,,False,37
+STU-00030,PT-1030,CLN-04,06-Sep-2024,32.1,20,yes,2869.0,LiveBirth,"{""twin"": false, ""presentation"": ""transverse""}",STU-00030,2024-09-06,Parsed: DD-Mon-YYYY,32.1,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""transverse""}",20,False,2869.0,False,45
+STU-00169,PT-1169,CLN-01,05/29/2025,27.8,32,1,,,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00169,2025-05-29,Parsed: MM/DD/YYYY assumption,27.8,,,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",32,False,,False,87
+STU-00229,PT-1229,CLN-01,2025-05-08,23.9,20,,3461.0,LiveBirth,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00229,2025-05-08,Parsed: YYYY-MM-DD,23.9,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",20,False,3461.0,False,93
+STU-00121,PT-1121,CLN-07,28-Nov-2024,-4,40,N,3245.0,live_birth,"{""twin"": false, ""presentation"": ""cephalic""}",STU-00121,2024-11-28,Parsed: DD-Mon-YYYY,,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""cephalic""}",40,False,3245.0,False,161
+STU-00146,PT-1146,CLN-06,30-Apr-2024,205,35,N,2772.0,Live Birth ,,STU-00146,2024-04-30,Parsed: DD-Mon-YYYY,,,Live Birth,Missing,{},35,False,2772.0,False,211
+STU-00043,PT-1043,CLN-04,10-Nov-2025,23w2d,39,1,3574.0,Live Birth ,"{""twin"": false, ""presentation"": ""breech"",}",STU-00043,2025-11-10,Parsed: DD-Mon-YYYY,23.285714285714285,,Live Birth,Invalid JSON,{},39,False,3574.0,False,215
+STU-00377,PT-1377,CLN-03,2024-01-09,23w1d,32,yes,3637.0,LiveBirth,,STU-00377,2024-01-09,Parsed: YYYY-MM-DD,23.142857142857142,,Live Birth,Missing,{},32,False,3637.0,False,227
+STU-00178,PT-1178,CLN-06,2025-12-29T00:00:00Z,16w0d,19,0,3683.0,Stillbirth,,STU-00178,2025-12-29,Parsed: ISO timestamp,16.0,,Stillbirth,Missing,{},19,False,3683.0,False,280
+STU-00220,PT-1220,CLN-05,2025-08-27,39w6d,18,no ,3189.0,live_birth,,STU-00220,2025-08-27,Parsed: YYYY-MM-DD,39.857142857142854,,Live Birth,Missing,{},18,False,3189.0,False,281
+STU-00342,PT-1342,CLN-01,2025-02-09,22w1d,20,Normal,2551.0,live_birth,,STU-00342,2025-02-09,Parsed: YYYY-MM-DD,22.142857142857142,Normal,Live Birth,Missing,{},20,False,2551.0,False,282
+STU-00327,PT-1327,CLN-04,12/12/2024,26 weeks,25,no ,,,Follow-up recommended in 4 weeks.,STU-00327,2024-12-12,Parsed: MM/DD/YYYY assumption,26.0,,,Invalid JSON,{},25,False,,False,301
+STU-00366,PT-1366,CLN-06,13-Oct-2025,27w6d,22,Y,3017.0,Live birth,"Routine anatomy scan, no abnormalities noted.",STU-00366,2025-10-13,Parsed: DD-Mon-YYYY,27.857142857142858,,Live Birth,Invalid JSON,{},22,False,3017.0,False,327
+STU-00270,PT-1270,CLN-07,2024-10-19,24.5,34,no ,3487.0,Live birth,,STU-00270,2024-10-19,Parsed: YYYY-MM-DD,24.5,,Live Birth,Missing,{},34,False,3487.0,False,329
+STU-00065,PT-1065,CLN-04,11/13/2024,146,35,,,,,STU-00065,2024-11-13,Parsed: MM/DD/YYYY assumption,,,,Missing,{},35,False,,False,388
+STU-00372,PT-1372,CLN-02,05/10/2024,24w1d,27,y,,,"Routine anatomy scan, no abnormalities noted.",STU-00372,2024-05-10,Parsed: MM/DD/YYYY assumption,24.142857142857142,,,Invalid JSON,{},27,False,,False,391
+STU-00419,PT-1419,CLN-02,2025-07-10T00:00:00Z,-4,34,Low,3280.0,Stillbirth,Patient reports normal fetal movement.,STU-00419,2025-07-10,Parsed: ISO timestamp,,Low,Stillbirth,Invalid JSON,{},34,False,3280.0,False,407
+STU-00142,PT-1142,CLN-03,2025-10-23,,35,N,,,,STU-00142,2025-10-23,Parsed: YYYY-MM-DD,,,,Missing,{},35,False,,False,420
+STU-00051,PT-1051,CLN-01,2025-11-22,17 weeks,36,y,,,"{""twin"": false, ""presentation"": ""breech""}",STU-00051,2025-11-22,Parsed: YYYY-MM-DD,17.0,,,Valid JSON,"{""twin"": false, ""presentation"": ""breech""}",36,False,,False,426
+STU-00394,PT-1394,CLN-05,2024-07-03T00:00:00Z,17w2d,19,y,2787.0,Live Birth ,"{""twin"": false, ""presentation"": ""breech""}",STU-00394,2024-07-03,Parsed: ISO timestamp,17.285714285714285,,Live Birth,Valid JSON,"{""twin"": false, ""presentation"": ""breech""}",19,False,2787.0,False,446

@@ -12,6 +12,67 @@ DATA_DIR = ROOT_DIR / "data"
 OUTPUT_DIR = ROOT_DIR / "outputs"
 
 
+def parse_scan_date(value):
+    """Parse supported scan-date formats without changing source values."""
+    if pd.isna(value):
+        return pd.NaT
+
+    text = str(value).strip()
+
+    if not text:
+        return pd.NaT
+
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            return pd.to_datetime(
+                text, format="%Y-%m-%d", errors="coerce"
+            )
+
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}T.*", text):
+            parsed = pd.to_datetime(text, utc=True, errors="coerce")
+            return parsed.tz_convert(None) if not pd.isna(parsed) else pd.NaT
+
+        if re.fullmatch(r"\d{1,2}-[A-Za-z]{3}-\d{4}", text):
+            return pd.to_datetime(
+                text, format="%d-%b-%Y", errors="coerce"
+            )
+
+        if re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", text):
+            # Explicit assumption: MM/DD/YYYY
+            return pd.to_datetime(
+                text, format="%m/%d/%Y", errors="coerce"
+            )
+
+    except (TypeError, ValueError, OverflowError):
+        return pd.NaT
+
+    return pd.NaT
+
+
+def scan_date_parse_status(value):
+    if pd.isna(value) or not str(value).strip():
+        return "Missing"
+
+    text = str(value).strip()
+
+    formats = [
+        (r"\d{4}-\d{2}-\d{2}", "Parsed: YYYY-MM-DD"),
+        (r"\d{4}-\d{2}-\d{2}T.*", "Parsed: ISO timestamp"),
+        (r"\d{1,2}-[A-Za-z]{3}-\d{4}", "Parsed: DD-Mon-YYYY"),
+        (r"\d{1,2}/\d{1,2}/\d{4}", "Parsed: MM/DD/YYYY assumption"),
+    ]
+
+    for pattern, label in formats:
+        if re.fullmatch(pattern, text):
+            return (
+                label
+                if not pd.isna(parse_scan_date(text))
+                else "Invalid date value"
+            )
+
+    return "Unsupported date format"
+
+
 def normalize_study_id(value):
     if pd.isna(value):
         return np.nan
@@ -21,7 +82,6 @@ def normalize_study_id(value):
     if not value:
         return np.nan
 
-    # Correct the exact STU00013-style pattern found in the data.
     if re.fullmatch(r"STU\d{5}", value):
         value = "STU-" + value[3:]
 
@@ -145,6 +205,16 @@ def clean_studies(df):
 
     df["study_id_clean"] = df["study_id"].apply(normalize_study_id)
 
+    # Preserve original scan_date and create parsed helper columns.
+    df["scan_date_parsed"] = pd.to_datetime(
+        df["scan_date"].apply(parse_scan_date),
+        errors="coerce"
+    )
+
+    df["scan_date_parse_status"] = df["scan_date"].apply(
+        scan_date_parse_status
+    )
+
     df["gestational_age_weeks"] = (
         df["gestational_age_at_scan"].apply(normalize_gestational_age)
     )
@@ -198,7 +268,6 @@ def clean_biometry(df):
 
 
 def main():
-
     print("\nDATA CLEANING STARTED")
     print("=" * 45)
 
@@ -241,6 +310,11 @@ def main():
     )
 
     print(
+        "Unparsed scan dates:",
+        cleaned_studies["scan_date_parsed"].isna().sum()
+    )
+
+    print(
         "Missing/unmapped risk flags:",
         cleaned_studies["risk_flag_clean"].isna().sum()
     )
@@ -261,7 +335,6 @@ def main():
     )
 
     print("\nCleaned files saved in outputs folder.")
-
     print("\nDATA CLEANING COMPLETED SUCCESSFULLY.")
 
 

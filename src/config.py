@@ -33,7 +33,7 @@ BIOMETRY_REQUIRED_COLUMNS = [
     "image_path"
 ]
 
-# Original clinic-specific operational thresholds
+# Original clinic-specific operational thresholds.
 CLINIC_THRESHOLDS = {
     "CLN-01": 18,
     "CLN-02": 20,
@@ -44,9 +44,11 @@ CLINIC_THRESHOLDS = {
     "CLN-07": 20
 }
 
+# Fields used to calculate study-level core-data completeness.
+# Use the parsed scan date, not the original raw string.
 CORE_FIELDS = [
     "patient_id",
-    "scan_date",
+    "scan_date_parsed",
     "gestational_age_weeks",
     "maternal_age_numeric",
     "risk_flag_clean"

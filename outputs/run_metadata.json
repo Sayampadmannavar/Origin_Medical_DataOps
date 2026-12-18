@@ -1,25 +1,35 @@
 {
-    "patient_study_input_rows": 456,
-    "biometry_input_rows": 438,
-    "exact_duplicate_study_rows_removed": 6,
-    "patient_studies_after_deduplication": 450,
-    "biometry_rows_retained": 438,
-    "analysis_ready_rows": 458,
-    "unmatched_patient_studies": 20,
-    "unmatched_biometry_rows": 0,
-    "data_quality_issue_rows": 769,
-    "early_review_flagged_studies": 67,
-    "early_review_evaluable_studies": 365,
-    "early_review_not_evaluable_studies": 85,
-    "additional_metric": "Core data completeness and early-review summary by clinic",
-    "assumptions": [
-        "Only exact duplicate patient-study rows are removed.",
-        "Conflicting normalized study IDs stop the pipeline.",
-        "Multiple biometry records per study are retained.",
-        "A left join preserves patient studies without biometry.",
-        "Missing clinical values are not imputed.",
-        "Birth-weight units are not automatically converted.",
-        "Binary-like risk values are not interpreted without a data dictionary.",
-        "Unknown gestational age or clinic threshold is not evaluable."
-    ]
+  "patient_study_input_rows": 456,
+  "biometry_input_rows": 438,
+  "exact_duplicate_study_rows_removed": 6,
+  "patient_studies_after_deduplication": 450,
+  "biometry_rows_retained": 438,
+  "analysis_ready_rows": 458,
+  "unmatched_patient_studies": 20,
+  "unmatched_biometry_rows": 0,
+  "data_quality_issue_records": 792,
+  "early_review_flagged_studies": 67,
+  "early_review_evaluable_studies": 365,
+  "early_review_not_evaluable_studies": 85,
+  "core_fields_used": [
+    "patient_id",
+    "scan_date_parsed",
+    "gestational_age_weeks",
+    "maternal_age_numeric",
+    "risk_flag_clean"
+  ],
+  "core_completeness_definition": "Percentage of non-missing core fields per study, averaged by clinic.",
+  "high_risk_metric_definition": "Counts explicit normalized High labels only. Unknown and binary-like values are not classified.",
+  "assumptions": [
+    "Only exact duplicate patient-study rows are removed.",
+    "Conflicting non-identical study IDs stop processing.",
+    "All patient studies are retained in the left join.",
+    "Multiple biometry records per study are retained.",
+    "Null join keys are never matched to each other.",
+    "Missing clinical values are not imputed.",
+    "Binary-like risk values are not interpreted.",
+    "Birth-weight units are not automatically converted.",
+    "Early-review flags are operational, not diagnostic.",
+    "Quality issue counts represent issue records, not unique patients or studies."
+  ]
 }
